@@ -1,0 +1,43 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Large files
+Asah-Capstone-Predictive-Maintenance-Copilot.rar
+public/datasets.csv
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# SQL dump besar (sumber public/data/machines.json, lihat scripts/build-demo-data.cjs)
+complete_database_setup.zip
+*.sql.zip
+
+# Folder npm yang salah tempat
+%APPDATA%/
+
+# Vercel
+.vercel
