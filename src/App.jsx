@@ -32,6 +32,7 @@ import MachinesAssets from "./components/MachinesAssets";
 import DashboardContent from "./components/DashboardContent";
 import MaintenanceLogs from "./components/MaintenanceLogs";
 import SettingsPage from "./components/Settings";
+import { RISK_CRITICAL, RISK_WARNING } from "./risk";
 
 // ------------------------
 // Gemini / Google Gen AI CONFIG
@@ -57,21 +58,31 @@ const generateHistory = () => {
 // ------------------------
 
 // Cache model global supaya tidak di-load berulang
-let lstmModel = null;
+// Yang disimpan adalah promise-nya: kalau loader dipanggil bersamaan (misalnya
+// effect dijalankan dua kali oleh StrictMode), model tetap hanya dimuat sekali.
+let lstmModelPromise = null;
 
 // Load LSTM model dari public/lstm_tfjs/model.json
-const loadLSTMModel = async () => {
-  try {
-    if (!lstmModel) {
-      lstmModel = await tf.loadLayersModel("/lstm_tfjs/model.json");
+const loadLSTMModel = () => {
+  lstmModelPromise ??= tf
+    .loadLayersModel("/lstm_tfjs/model.json")
+    .then((model) => {
       console.log("✅ LSTM model loaded successfully");
-    }
-    return lstmModel;
-  } catch (error) {
-    console.error("❌ Error loading LSTM model:", error);
-    return null;
-  }
+      return model;
+    })
+    .catch((error) => {
+      console.error("❌ Error loading LSTM model:", error);
+      return null;
+    });
+  return lstmModelPromise;
 };
+
+// Normalisasi StandardScaler: (x - mean) / std per fitur, dihitung dari seluruh
+// dataset (877.209 baris). Urutan: pressure, rotate, vibration, volt.
+// Model dilatih dengan input yang sudah diskalakan: tanpa ini semua risiko ~1%.
+const FEATURE_MEAN = [100.8614, 446.5707, 40.3865, 170.7809];
+const FEATURE_STD = [11.0522, 52.6989, 5.3719, 15.5113];
+const scaleFeatures = (row) => row.map((v, i) => (v - FEATURE_MEAN[i]) / FEATURE_STD[i]);
 
 // Siapkan sequence time-series untuk 1 mesin (30 timestep × 4 fitur)
 const prepareTimeSeriesData = (machineData) => {
@@ -84,12 +95,14 @@ const prepareTimeSeriesData = (machineData) => {
   const recentData = sortedData.slice(-30);
 
   // Ekstrak 4 fitur: pressure, rotate, vibration, volt
-  const features = recentData.map((record) => [
-    parseFloat(record.pressure),
-    parseFloat(record.rotate),
-    parseFloat(record.vibration),
-    parseFloat(record.volt),
-  ]);
+  const features = recentData.map((record) =>
+    scaleFeatures([
+      parseFloat(record.pressure),
+      parseFloat(record.rotate),
+      parseFloat(record.vibration),
+      parseFloat(record.volt),
+    ])
+  );
 
   // Jika kurang dari 30, pad dengan record pertama
   while (features.length < 30 && features.length > 0) {
@@ -110,8 +123,8 @@ const predictMachineRisk = async (machineData) => {
   try {
     const model = await loadLSTMModel();
     if (!model) {
-      console.warn("LSTM model not available, using random fallback risk");
-      return Math.floor(Math.random() * 100);
+      console.warn("LSTM model not available, risk set to 0");
+      return 0;
     }
 
     const timeSeriesData = prepareTimeSeriesData(machineData);
@@ -136,8 +149,8 @@ const predictMachineRisk = async (machineData) => {
     return riskPercentage;
   } catch (error) {
     console.error("Error making LSTM prediction:", error);
-    // Fallback random jika terjadi error
-    return Math.floor(Math.random() * 100);
+    // Jangan pakai angka acak: tampilkan 0 supaya error tidak tersamarkan
+    return 0;
   }
 };
 
@@ -210,9 +223,9 @@ const processCSVDataWithPredictions = async (csvData) => {
 
     // Tentukan status berdasarkan risk
     let status = "Normal";
-    if (riskPercentage > 60) {
+    if (riskPercentage > RISK_CRITICAL) {
       status = "Critical";
-    } else if (riskPercentage > 30) {
+    } else if (riskPercentage > RISK_WARNING) {
       status = "Warning";
     }
     if (status === "Critical") criticalCount += 1;
@@ -465,9 +478,9 @@ const MachineRow = ({ machine, onSelect }) => {
         <div className="w-full bg-slate-200 rounded-full h-2 max-w-[80px]">
           <div
             className={`h-2 rounded-full ${
-              machine.risk > 70
+              machine.risk > RISK_CRITICAL
                 ? "bg-rose-500"
-                : machine.risk > 30
+                : machine.risk > RISK_WARNING
                 ? "bg-amber-500"
                 : "bg-emerald-500"
             }`}

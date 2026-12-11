@@ -1,4 +1,5 @@
 import React from "react";
+import { RISK_CRITICAL, RISK_WARNING } from "../risk";
 import {
   Cpu,
   Thermometer,
@@ -51,8 +52,8 @@ const MachinesAssets = ({
 
   // Get risk bar color
   const getRiskBarColor = (risk) => {
-    if (risk > 70) return "bg-rose-500";
-    if (risk > 30) return "bg-amber-500";
+    if (risk > RISK_CRITICAL) return "bg-rose-500";
+    if (risk > RISK_WARNING) return "bg-amber-500";
     return "bg-emerald-500";
   };
 

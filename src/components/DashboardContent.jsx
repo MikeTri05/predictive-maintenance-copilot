@@ -1,4 +1,5 @@
 import React from "react";
+import { RISK_CRITICAL, RISK_WARNING } from "../risk";
 import {
   Cpu,
   Thermometer,
@@ -83,9 +84,9 @@ const MachineRow = ({ machine, onSelect }) => {
         <div className="w-full bg-slate-200 rounded-full h-2 max-w-[80px]">
           <div
             className={`h-2 rounded-full ${
-              machine.risk > 70
+              machine.risk > RISK_CRITICAL
                 ? "bg-rose-500"
-                : machine.risk > 30
+                : machine.risk > RISK_WARNING
                 ? "bg-amber-500"
                 : "bg-emerald-500"
             }`}
