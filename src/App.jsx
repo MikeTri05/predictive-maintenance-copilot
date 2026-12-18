@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import * as tf from "@tensorflow/tfjs";
 import {
   LineChart,
   Line,
@@ -33,6 +32,8 @@ import DashboardContent from "./components/DashboardContent";
 import MaintenanceLogs from "./components/MaintenanceLogs";
 import SettingsPage from "./components/Settings";
 import { RISK_CRITICAL, RISK_WARNING } from "./risk";
+import { toWindow } from "./live/features";
+import { loadLSTMModel, predictRisks } from "./live/lstm";
 
 // ------------------------
 // Gemini / Google Gen AI CONFIG
@@ -57,96 +58,12 @@ const generateHistory = () => {
 // LSTM MODEL (TFJS) + CSV PROCESSING
 // ------------------------
 
-// Cache model global supaya tidak di-load berulang
-// Yang disimpan adalah promise-nya: kalau loader dipanggil bersamaan (misalnya
-// effect dijalankan dua kali oleh StrictMode), model tetap hanya dimuat sekali.
-let lstmModelPromise = null;
-
-// Load LSTM model dari public/lstm_tfjs/model.json
-const loadLSTMModel = () => {
-  lstmModelPromise ??= tf
-    .loadLayersModel("/lstm_tfjs/model.json")
-    .then((model) => {
-      console.log("✅ LSTM model loaded successfully");
-      return model;
-    })
-    .catch((error) => {
-      console.error("❌ Error loading LSTM model:", error);
-      return null;
-    });
-  return lstmModelPromise;
-};
-
-// Normalisasi StandardScaler: (x - mean) / std per fitur, dihitung dari seluruh
-// dataset (877.209 baris). Urutan: pressure, rotate, vibration, volt.
-// Model dilatih dengan input yang sudah diskalakan: tanpa ini semua risiko ~1%.
-const FEATURE_MEAN = [100.8614, 446.5707, 40.3865, 170.7809];
-const FEATURE_STD = [11.0522, 52.6989, 5.3719, 15.5113];
-const scaleFeatures = (row) => row.map((v, i) => (v - FEATURE_MEAN[i]) / FEATURE_STD[i]);
-
-// Siapkan sequence time-series untuk 1 mesin (30 timestep × 4 fitur)
-const prepareTimeSeriesData = (machineData) => {
-  // Sort berdasarkan datetime
-  const sortedData = [...machineData].sort(
-    (a, b) => new Date(a.datetime) - new Date(b.datetime)
-  );
-
-  // Ambil 30 record terakhir, atau semua jika < 30
-  const recentData = sortedData.slice(-30);
-
-  // Ekstrak 4 fitur: pressure, rotate, vibration, volt
-  const features = recentData.map((record) =>
-    scaleFeatures([
-      parseFloat(record.pressure),
-      parseFloat(record.rotate),
-      parseFloat(record.vibration),
-      parseFloat(record.volt),
-    ])
-  );
-
-  // Jika kurang dari 30, pad dengan record pertama
-  while (features.length < 30 && features.length > 0) {
-    features.unshift([...features[0]]);
-  }
-
-  // Jika masih kosong, pakai dummy
-  if (features.length === 0) {
-    const dummy = [0, 0, 0, 0];
-    return Array(30).fill(dummy);
-  }
-
-  return features;
-};
-
-// Prediksi risk untuk 1 mesin menggunakan model LSTM
+// Prediksi risk 1 mesin memakai seluruh history (jendela 30 terakhir)
 const predictMachineRisk = async (machineData) => {
   try {
     const model = await loadLSTMModel();
-    if (!model) {
-      console.warn("LSTM model not available, risk set to 0");
-      return 0;
-    }
-
-    const timeSeriesData = prepareTimeSeriesData(machineData);
-
-    // Bentuk tensor [1, 30, 4]
-    const inputTensor = tf.tensor3d([timeSeriesData], [1, 30, 4]);
-
-    // Prediksi
-    const prediction = model.predict(inputTensor);
-
-    // Ambil output sigmoid (probabilitas 0–1)
-    const predictionData = await prediction.data();
-    const riskProbability = predictionData[0];
-
-    // Konversi ke persen
-    const riskPercentage = Math.round(riskProbability * 100);
-
-    // Bersihkan tensor
-    inputTensor.dispose();
-    prediction.dispose();
-
-    return riskPercentage;
+    const [risk] = await predictRisks(model, [toWindow(machineData)]);
+    return risk;
   } catch (error) {
     console.error("Error making LSTM prediction:", error);
     // Jangan pakai angka acak: tampilkan 0 supaya error tidak tersamarkan
