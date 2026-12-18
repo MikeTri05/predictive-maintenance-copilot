@@ -51,8 +51,8 @@ Before you begin, ensure you have the following installed:
 #### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/Asah-Capstone-Predictive-Maintenance-Copilot.git
-cd Asah-Capstone-Predictive-Maintenance-Copilot
+git clone https://github.com/MikeTri05/predictive-maintenance-copilot.git
+cd predictive-maintenance-copilot
 ```
 
 #### 2. Install Dependencies
@@ -67,17 +67,11 @@ yarn install
 
 #### 3. Set Up Environment Variables
 
-Copy the `.env.example` file to `.env` and update the values:
-
-```bash
-cp .env.example .env
-```
-
-Edit the `.env` file with your specific configuration:
+Create a `.env` file in the project root with your configuration:
 
 ```env
-# Gemini AI API Key
-VITE_GEMINI_API_KEY=your-gemini-api-key
+# Gemini AI API Key (server-side only, never prefix with VITE_)
+GEMINI_API_KEY=your-gemini-api-key
 
 # Database Configuration
 VITE_DB_HOST=localhost
