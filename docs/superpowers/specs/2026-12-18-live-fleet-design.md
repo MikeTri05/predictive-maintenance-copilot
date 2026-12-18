@@ -75,16 +75,22 @@ Untuk Maintenance Logs, dipilih (oleh user) **riwayat dari catatan maintenance a
   - Saat tekanan melewati −2,5 SD → **Warning** dari ambang sensor.
   - Penurunan berlanjut sampai model >50% → **Critical** dari LSTM.
 - Target: Warning pertama dalam ~20 detik, Critical pertama dalam ~60 detik sejak halaman dibuka.
-- Mesin skenario tetap rusak sampai work order-nya ditandai **Completed**. Setelah itu rekayasa dihapus (kembali ke replay biasa), lalu skenario mesin itu mulai lagi setelah jeda **~30 tick**.
+- Mesin skenario tetap rusak sampai work order-nya ditandai **Completed**, tanpa batas waktu (skenario tetap mulai ulang setiap halaman dibuka). Setelah itu rekayasa dihapus (kembali ke replay biasa), lalu skenario mesin itu mulai lagi setelah jeda **~30 tick**.
 - Mesin skenario diberi badge **"Demo scenario"** di daftar mesin, grafik, alert, dan work order.
 
 ### Aturan alert dan status
 
-- **Ambang sensor:** Warning bila nilai terbaru salah satu fitur menyimpang **> 2,5 SD** dari `FEATURE_MEAN` (dengan `FEATURE_STD`). Tag: `Sensor threshold`, menyebut fitur dan nilainya (mis. "pressure 72.9").
-- **LSTM:** Critical bila risiko **> 50 selama 3 tick berturut-turut**; Warning bila >30 (sesuai `src/risk.js`). Kembali normal bila **≤ 50 selama 3 tick** berturut-turut. Tag: `LSTM prediction`, menyebut persen risiko.
+- **Ambang sensor:** Warning bila salah satu fitur menyimpang **> 2,5 SD** dari `FEATURE_MEAN` (dengan `FEATURE_STD`) selama **3 tick berturut-turut**; selesai setelah **3 tick berturut-turut** di dalam ambang. Tag: `Sensor threshold`, menyebut fitur dan nilainya (mis. "pressure 72.9"). *(Keputusan saya: 7,7% baris data asli sudah melewati 2,5 SD, jadi tanpa syarat 3 tick alert akan berkedip.)*
+- **LSTM** (`Tag: LSTM prediction`, menyebut persen risiko). *(Keputusan saya, karena output model hampir biner.)*
+  - Warning **langsung** saat risiko > 30 (`RISK_WARNING`).
+  - Naik ke Critical bila risiko **> 50 (`RISK_CRITICAL`) selama 3 tick berturut-turut**.
+  - Turun satu tingkat setelah **3 tick berturut-turut** di bawah ambang tingkat itu: Critical → Warning bila risiko masih > 30, atau langsung → Normal bila ≤ 30.
+- **Status awal saat load** sama dengan tampilan sekarang: hasil prediksi pertama langsung menentukan status (risiko > 50 langsung Critical), tanpa menunggu 3 tick. *(Keputusan saya: tampilan pertama tidak berubah.)*
 - **Status mesin** = tingkat tertinggi dari kedua sumber. `machine.risk` tetap nilai LSTM terbaru.
-- **Alert** dibuat saat status mesin naik (Normal → Warning, → Critical), bukan setiap tick. Satu alert aktif per mesin; alert selesai saat status kembali Normal.
-- **Panel Alerts** di Overview: daftar alert aktif (terbaru di atas) dengan tingkat, mesin, sumber, nilai, dan umur ("12s"). **Toast** kecil saat alert baru muncul.
+- **Alert** dibuat saat status mesin naik (Normal → Warning, → Critical), bukan setiap tick. Satu alert aktif per mesin; alert selesai saat status kembali Normal. Mesin yang sudah Critical/Warning saat load mendapat alert sejak awal.
+- **Semua alert ditampilkan** (dipilih oleh user): hasil model dari data asli tidak disembunyikan. Saat load sekitar 12 dari 100 mesin sudah Critical, dan replay biasa terus memunculkan Critical baru.
+- **Panel Alerts** di Overview: daftar alert aktif dengan tingkat, mesin, sumber, nilai, dan umur ("12s"). **Alert mesin skenario disematkan paling atas** dengan badge "Demo scenario"; sisanya terbaru di atas.
+- **Toast** kecil hanya untuk alert baru dari **mesin skenario**, supaya layar tidak ramai.
 - Kartu statistik (critical count, health score, suhu rata-rata) dihitung ulang tiap tick.
 
 ### Maintenance Logs
@@ -98,12 +104,14 @@ Untuk Maintenance Logs, dipilih (oleh user) **riwayat dari catatan maintenance a
 - 35 baris error (`error_id`) tidak dimasukkan.
 
 **Work order dari alert:**
-- Tombol **"Create work order"** di setiap alert aktif (satu work order terbuka per alert).
+- Tombol **"Create work order"** di setiap alert aktif, dari mesin mana pun (satu work order terbuka per alert).
+- Work order tetap terbuka walau alert-nya sudah selesai, sampai pengunjung mengubah statusnya. Menyelesaikan work order hanya berpengaruh pada data untuk **mesin skenario** (memulihkannya); untuk mesin lain hanya mengubah status log. *(Keputusan saya.)*
 - Jenis: **Predictive** bila sumbernya LSTM, **Inspection** bila sumbernya ambang sensor.
 - Prioritas: Critical → **High**, Warning → **Medium**.
 - Status: **Open → In Progress → Completed**; teknisi dipilih dari daftar nama contoh.
 - ID `WO-0001`…, tag **"Live alert"**, tanggal = jam simulasi saat dibuat.
-- Disimpan di `localStorage`; tombol **"Reset demo"** menghapus semua work order dan memulai ulang skenario.
+- Disimpan di `localStorage`. Yang tersimpan hanya work order; simulasi (jam, posisi replay, skenario, alert) selalu mulai dari awal setiap halaman dibuka.
+- Tombol **"Reset demo"** mengulang semuanya: menghapus work order dan memulai ulang jam simulasi, posisi replay, skenario, dan alert, seperti halaman baru dibuka. *(Keputusan saya.)*
 - Filter dan sort yang ada (status, type, priority) tetap jalan untuk kedua jenis log.
 
 ### Copilot
