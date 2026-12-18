@@ -15,9 +15,11 @@ const SENSOR_TICKS = 3;
 // LSTM: naik ke Critical / turun satu tingkat setelah 3 tick berturut-turut.
 const LSTM_TICKS = 3;
 
-// Skenario demo: 3 mesin berisiko awal < 10%, mulai di tick 1, 11, 21.
-const SCENARIO_COUNT = 3;
-const SCENARIO_MAX_INITIAL_RISK = 10;
+// Skenario demo: 3 mesin tetap, mulai di tick 1, 11, 21 (urut seperti di sini).
+// Dipilih dengan model asli: replay biasa (tanpa rekayasa) menjaga risiko
+// LSTM < 30% dan sensor tetap Normal selama 60 tick (risiko maks 0%, 1%, 0%),
+// sehingga alert pertamanya pasti dari ambang sensor, lalu Critical dari LSTM.
+export const SCENARIO_UIDS = ["56", "43", "50"];
 const SCENARIO_FIRST_TICK = 1;
 const SCENARIO_GAP = 10;
 // Jeda sebelum skenario mulai lagi setelah work order selesai.
@@ -153,9 +155,6 @@ export const createFleet = (rows, initialRisks, nowMs = Date.now()) => {
   for (const r of rows) (grouped[r.machine_id] ??= []).push(r);
   const uids = Object.keys(grouped).sort(byNumericUid);
 
-  const scenarioUids = uids
-    .filter((u) => (initialRisks[u] ?? 0) < SCENARIO_MAX_INITIAL_RISK)
-    .slice(0, SCENARIO_COUNT);
 
   let simTime = "";
   const machines = {};
@@ -174,7 +173,7 @@ export const createFleet = (rows, initialRisks, nowMs = Date.now()) => {
     const risk = initialRisks[uid] ?? 0;
     const lstmLevel = levelFromRisk(risk);
     const sensorLevel = sensorOut >= SENSOR_TICKS ? "Warning" : "Normal";
-    const idx = scenarioUids.indexOf(uid);
+    const idx = SCENARIO_UIDS.indexOf(uid);
     machines[uid] = {
       uid,
       model: last.model,

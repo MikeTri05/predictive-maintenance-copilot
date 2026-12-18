@@ -13,6 +13,7 @@ import {
   fleetStats,
   chartFor,
   activeAlerts,
+  SCENARIO_UIDS,
 } from "../src/live/fleet.js";
 import { loadModelFromDisk } from "./helpers/loadModel.mjs";
 
@@ -21,7 +22,7 @@ const rows = JSON.parse(
 );
 const uids = [...new Set(rows.map((r) => r.machine_id))];
 const zeroRisks = Object.fromEntries(uids.map((u) => [u, 0]));
-// Semua risiko >= 10 supaya tidak ada mesin skenario (offset tidak mengganggu tes).
+// Risiko awal 20 (Normal) untuk semua mesin.
 const noScenarioRisks = Object.fromEntries(uids.map((u) => [u, 20]));
 const HOUR = 3600 * 1000;
 const parseSim = (s) => Date.parse(`${s}Z`);
@@ -101,7 +102,7 @@ test("advanceFleet: jam +1 dan baris replay asli", () => {
   const next = advanceFleet(fleet);
   assert.equal(next.tick, fleet.tick + 1);
   assert.equal(parseSim(next.simTime) - parseSim(fleet.simTime), HOUR);
-  for (const uid of uids) {
+  for (const uid of uids.filter((u) => !SCENARIO_UIDS.includes(u))) {
     const before = fleet.machines[uid].rows;
     const after = next.machines[uid].rows;
     assert.equal(after.length, before.length + 1);
@@ -275,54 +276,85 @@ test("recoverScenario: Normal setelah 3 tick risiko 0, offset kembali setelah 30
   assert.ok(!lastIsReplay(f));
 });
 
-test("Tes waktu skenario dengan model asli", async () => {
+// Model asli dan risiko awal dipakai bersama oleh dua tes di bawah.
+const realSetup = (async () => {
   const model = await loadModelFromDisk();
   const byUid = Object.fromEntries(uids.map((u) => [u, []]));
   for (const r of rows) byUid[r.machine_id].push(r);
   for (const u of uids) byUid[u].sort((a, b) => a.datetime.localeCompare(b.datetime));
   const initial = await predictRisks(model, uids.map((u) => toWindow(byUid[u])));
-  const initialRisks = Object.fromEntries(uids.map((u, i) => [u, initial[i]]));
+  return { model, initialRisks: Object.fromEntries(uids.map((u, i) => [u, initial[i]])) };
+})();
 
+// Jalankan fleet; tiap tick hanya jendela mesin skenario yang diprediksi
+// (batch 100 jendela ~1 detik per tick di backend CPU; mesin lain tidak
+// memengaruhi mesin skenario). onTick(f, t) dipanggil setelah applyRisks.
+const runScenarioMachines = async (f, ticks, onTick) => {
+  const { model } = await realSetup;
+  for (let t = 1; t <= ticks; t++) {
+    f = advanceFleet(f);
+    const { uids: ws, windows } = windowsFor(f);
+    const out = await predictRisks(model, SCENARIO_UIDS.map((u) => windows[ws.indexOf(u)]));
+    f = applyRisks(f, Object.fromEntries(SCENARIO_UIDS.map((u, i) => [u, out[i]])), t * 2000);
+    onTick(f, t, out);
+  }
+  return f;
+};
+
+test("Mesin skenario: replay biasa tetap < 30% dan sensor Normal selama 60 tick", async () => {
+  const { initialRisks } = await realSetup;
   let f = createFleet(rows, initialRisks, 0);
+  // Matikan rekayasa: hanya replay biasa.
+  const machines = { ...f.machines };
+  for (const u of SCENARIO_UIDS) machines[u] = { ...machines[u], scenario: null };
+  f = { ...f, machines };
+  const maxRisk = Object.fromEntries(SCENARIO_UIDS.map((u) => [u, initialRisks[u]]));
+  for (const u of SCENARIO_UIDS) assert.equal(f.machines[u].status, "Normal");
+  await runScenarioMachines(f, 60, (fl, t, out) => {
+    SCENARIO_UIDS.forEach((u, i) => {
+      maxRisk[u] = Math.max(maxRisk[u], out[i]);
+      assert.equal(fl.machines[u].sensorLevel, "Normal", `sensor ${u} tick ${t}`);
+    });
+  });
+  console.log("risiko maks replay biasa", maxRisk);
+  for (const u of SCENARIO_UIDS) assert.ok(maxRisk[u] < 30, `mesin ${u} risiko ${maxRisk[u]}`);
+});
+
+test("Tes waktu skenario dengan model asli", async () => {
+  const { initialRisks } = await realSetup;
+  const f = createFleet(rows, initialRisks, 0);
   const scenario = Object.values(f.machines)
     .filter((m) => m.scenario)
     .sort((a, b) => a.scenario.startTick - b.scenario.startTick)
     .map((m) => m.uid);
-  assert.equal(scenario.length, 3);
-  for (const u of scenario) assert.ok(initialRisks[u] < 10);
-
+  assert.deepEqual(scenario, SCENARIO_UIDS);
   const startTick = Object.fromEntries(
     scenario.map((u) => [u, f.machines[u].scenario.startTick])
   );
-  const firstWarning = {};
-  const firstCritical = {};
-  const firstAlert = {};
-  for (let t = 1; t <= 50; t++) {
-    f = advanceFleet(f);
-    const { uids: ws, windows } = windowsFor(f);
-    // Hanya jendela mesin skenario yang diprediksi (batch 100 jendela ~1 detik
-    // per tick di backend CPU); mesin lain tidak memengaruhi mesin skenario.
-    const idx = scenario.map((u) => ws.indexOf(u));
-    const out = await predictRisks(model, idx.map((i) => windows[i]));
-    f = applyRisks(f, Object.fromEntries(scenario.map((u, i) => [u, out[i]])), t * 2000);
-    for (const u of scenario) {
-      const m = f.machines[u];
-      // Warning dari sumber ambang sensor (setelah skenario mesin ini mulai)
-      if (t >= startTick[u] && m.sensorLevel === "Warning") firstWarning[u] ??= t;
-      const alert = f.alerts.find((a) => a.uid === u);
-      if (alert && t >= startTick[u]) firstAlert[u] ??= `${t}:${alert.source}`;
-      if (alert?.level === "Critical" && alert.source === "LSTM prediction") {
-        firstCritical[u] ??= t;
-      }
+  assert.deepEqual(scenario.map((u) => startTick[u]), [1, 11, 21]);
+  for (const u of scenario) assert.ok(!f.alerts.some((a) => a.uid === u));
+
+  // Urutan alert yang dibuat per mesin skenario: [{t, level, source}]
+  const created = Object.fromEntries(scenario.map((u) => [u, []]));
+  const seen = new Set();
+  await runScenarioMachines(f, 50, (fl) => {
+    for (const a of fl.alerts) {
+      if (!created[a.uid] || seen.has(a.id)) continue;
+      seen.add(a.id);
+      created[a.uid].push({ t: fl.tick, level: a.level, source: a.source });
     }
-  }
-  console.log("skenario", scenario, "mulai", startTick);
-  console.log("warning sensor", firstWarning, "critical LSTM", firstCritical);
-  console.log("alert pertama sejak mulai", firstAlert);
-  const [first] = scenario;
-  assert.ok(firstWarning[first] <= 10, `Warning pertama di tick ${firstWarning[first]}`);
-  assert.ok(firstCritical[first] <= 30, `Critical pertama di tick ${firstCritical[first]}`);
+  });
+  console.log("alert skenario", JSON.stringify(created));
   for (const u of scenario) {
-    assert.ok(firstCritical[u] <= 50, `mesin ${u} Critical di tick ${firstCritical[u]}`);
+    const [first, ...later] = created[u];
+    assert.equal(first?.source, "Sensor threshold", `alert pertama mesin ${u}`);
+    assert.equal(first.level, "Warning");
+    assert.ok(first.t - startTick[u] + 1 <= 10, `mesin ${u} Warning di tick ${first.t}`);
+    const critical = later.find(
+      (a) => a.level === "Critical" && a.source === "LSTM prediction"
+    );
+    assert.ok(critical, `mesin ${u} tidak pernah Critical`);
+    assert.ok(critical.t - startTick[u] + 1 <= 30, `mesin ${u} Critical di tick ${critical.t}`);
+    assert.ok(critical.t <= 50);
   }
 });
