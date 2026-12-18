@@ -41,3 +41,15 @@ test("predictRisks tidak membocorkan tensor", async () => {
   for (let i = 0; i < 5; i++) await predictRisks(model, w);
   assert.equal(tf.memory().numTensors, before);
 });
+
+test("predict gagal -> reject dan tensor input tidak bocor", async () => {
+  const bad = {
+    predict: () => {
+      throw new Error("predict gagal");
+    },
+  };
+  const w = [toWindow(byMachine(ids[0]))];
+  const before = tf.memory().numTensors;
+  await assert.rejects(() => predictRisks(bad, w), /predict gagal/);
+  assert.equal(tf.memory().numTensors, before);
+});

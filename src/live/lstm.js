@@ -27,13 +27,16 @@ export const predictRisks = async (model, windows) => {
     console.warn("LSTM model not available, risk set to 0");
     return windows.map(() => 0);
   }
-  const input = tf.tensor3d(windows, [windows.length, WINDOW_SIZE, 4]);
-  const output = model.predict(input);
+  let input;
+  let output;
   try {
+    input = tf.tensor3d(windows, [windows.length, WINDOW_SIZE, 4]);
+    output = model.predict(input);
     const data = await output.data();
     return Array.from(data, (p) => Math.round(p * 100));
   } finally {
-    input.dispose();
-    output.dispose();
+    // Bebaskan tensor walau predict gagal, supaya tidak bocor saat jalan berjam-jam
+    input?.dispose();
+    output?.dispose();
   }
 };
