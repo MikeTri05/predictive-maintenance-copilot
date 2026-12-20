@@ -249,7 +249,21 @@ export const applyRisks = (fleet, risks, nowMs) => {
   return next;
 };
 
-// Work order selesai: hapus rekayasa, skenario mulai lagi setelah 30 tick.
+// Buffer mesin tanpa rekayasa: baris hasil replay (sebanyak tick yang sudah
+// berjalan) diambil ulang dari baris aslinya, timestamp tetap.
+const plainRows = (m, tick) => {
+  const n = m.original.length;
+  return m.rows.map((row, i) => {
+    const back = m.rows.length - i; // 1 = baris terakhir
+    if (back > tick) return row; // riwayat awal, tidak pernah direkayasa
+    const idx = (((m.replayIdx - back) % n) + n) % n;
+    return { ...m.original[idx], datetime: row.datetime };
+  });
+};
+
+// Work order selesai: hapus rekayasa, termasuk dari baris yang sudah ada di
+// buffer (kalau tidak, jendela LSTM tetap rusak sampai 30 tick dan mesin tetap
+// Critical). Skenario mulai lagi setelah 30 tick.
 export const recoverScenario = (fleet, uid) => {
   const m = fleet.machines[uid];
   if (!m?.scenario) return fleet;
@@ -259,6 +273,7 @@ export const recoverScenario = (fleet, uid) => {
       ...fleet.machines,
       [uid]: {
         ...m,
+        rows: plainRows(m, fleet.tick),
         scenario: { startTick: fleet.tick + SCENARIO_RESTART_TICKS + 1 },
       },
     },

@@ -358,3 +358,47 @@ test("Tes waktu skenario dengan model asli", async () => {
     assert.ok(critical.t <= 50);
   }
 });
+
+test("recoverScenario dengan model asli: jendela kembali ke replay biasa dan mesin pulih", async () => {
+  const uid = "56";
+  const { initialRisks } = await realSetup;
+  let f = createFleet(rows, initialRisks, 0);
+  // Pembanding: fleet yang sama tanpa rekayasa sama sekali.
+  let plain = {
+    ...f,
+    machines: { ...f.machines, [uid]: { ...f.machines[uid], scenario: null } },
+  };
+  // 30 tick: seluruh jendela LSTM terisi baris rekayasa.
+  f = await runScenarioMachines(f, 30, () => {
+    plain = advanceFleet(plain);
+  });
+  assert.equal(status(f, uid), "Critical");
+  const last30 = (fl) => fl.machines[uid].rows.slice(-30);
+  assert.notDeepEqual(last30(f), last30(plain));
+
+  const before = structuredClone(f);
+  const recovered = recoverScenario(f, uid);
+  assert.deepEqual(f, before, "recoverScenario tidak boleh mengubah fleet lama");
+
+  // Catat semua tick dulu, baru diperiksa, supaya kegagalan terlihat utuh.
+  const statuses = [];
+  const risks = [];
+  const windowsPlain = [];
+  const end = await runScenarioMachines(recovered, 30, (fl, t, out) => {
+    plain = advanceFleet(plain);
+    statuses.push(status(fl, uid));
+    risks.push(out[SCENARIO_UIDS.indexOf(uid)]);
+    windowsPlain.push(JSON.stringify(last30(fl)) === JSON.stringify(last30(plain)));
+  });
+  console.log("risiko setelah pulih", risks.join(","));
+  console.log("tick pertama Normal setelah pulih", statuses.indexOf("Normal") + 1);
+  const firstNormal = statuses.indexOf("Normal");
+  assert.ok(firstNormal >= 0 && firstNormal < 4, `Normal di tick ${firstNormal + 1}`);
+  assert.ok(statuses.slice(firstNormal).every((s) => s === "Normal"));
+  assert.ok(windowsPlain.every(Boolean), "jendela masih berisi baris rekayasa");
+  assert.ok(!end.alerts.some((a) => a.uid === uid));
+
+  // Tick berikutnya: skenario mulai lagi.
+  plain = advanceFleet(plain);
+  assert.notDeepEqual(last30(advanceFleet(end)), last30(plain));
+});
