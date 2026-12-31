@@ -435,7 +435,6 @@ export default function App() {
       ? "Maintenance Logs"
       : "Settings";
 
-  // Settings page doesn't require machine data, so allow it to render even during loading
   if (activeTab !== "settings" && (live.loading || live.error || !selectedMachine || !dashboardStats)) {
     return (
       <div className="flex h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
