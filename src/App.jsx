@@ -233,7 +233,6 @@ const CopilotChat = ({
   - Healthy status (model-based): ${dashboardStats.healthyScore.toFixed(0)}%`
         : "Ringkasan fleet tidak tersedia.";
 
-    // Daftar semua mesin untuk pertanyaan seperti "kirim semua UID"
     const machinesListContext =
       machines && machines.length
         ? `Daftar ringkas semua mesin (maksimal ${machines.length}):
