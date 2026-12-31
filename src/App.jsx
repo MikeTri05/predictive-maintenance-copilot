@@ -303,7 +303,7 @@ const CopilotChat = ({
       const rawText = data.text || "";
 
       const cleanText = (rawText || "")
-        .replace(/\*\*/g, "") // hapus **
+        .replace(/\*\*/g, "")
         .replace(/^\s*[-*]\s+/gm, "• ") // bullet rapi
         .replace(/\n{3,}/g, "\n\n") // rapikan newline
         .trim();
