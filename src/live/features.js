@@ -1,4 +1,3 @@
-// dataset (877.209 baris). Urutan: pressure, rotate, vibration, volt.
 // Model dilatih dengan input yang sudah diskalakan: tanpa ini semua risiko ~1%.
 export const FEATURE_MEAN = [100.8614, 446.5707, 40.3865, 170.7809];
 export const FEATURE_STD = [11.0522, 52.6989, 5.3719, 15.5113];
