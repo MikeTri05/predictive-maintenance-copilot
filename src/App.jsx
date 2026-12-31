@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   LineChart,
   Line,
@@ -32,8 +32,8 @@ import DashboardContent from "./components/DashboardContent";
 import MaintenanceLogs from "./components/MaintenanceLogs";
 import SettingsPage from "./components/Settings";
 import { RISK_CRITICAL, RISK_WARNING } from "./risk";
-import { toWindow } from "./live/features";
-import { loadLSTMModel, predictRisks } from "./live/lstm";
+import useLiveFleet from "./live/useLiveFleet";
+import { alertSummary, formatSimClock } from "./live/summary";
 
 // ------------------------
 // Gemini / Google Gen AI CONFIG
@@ -42,234 +42,6 @@ import { loadLSTMModel, predictRisks } from "./live/lstm";
 // Panggilan Gemini lewat server (/api/copilot), supaya API key tidak ikut ke browser.
 // Lokal: dilayani middleware di vite.config.js. Vercel: api/copilot.js.
 const COPILOT_ENDPOINT = "/api/copilot";
-
-// ------------------------
-// Helper: generate fallback chart data
-// ------------------------
-const generateHistory = () => {
-  return Array.from({ length: 20 }, (_, i) => ({
-    time: `${10 + i}:00`,
-    temp: 300 + Math.random() * 10,
-    rpm: 1400 + Math.random() * 200,
-  }));
-};
-
-// ------------------------
-// LSTM MODEL (TFJS) + CSV PROCESSING
-// ------------------------
-
-// Prediksi risk 1 mesin memakai seluruh history (jendela 30 terakhir)
-const predictMachineRisk = async (machineData) => {
-  try {
-    const model = await loadLSTMModel();
-    const [risk] = await predictRisks(model, [toWindow(machineData)]);
-    return risk;
-  } catch (error) {
-    console.error("Error making LSTM prediction:", error);
-    // Jangan pakai angka acak: tampilkan 0 supaya error tidak tersamarkan
-    return 0;
-  }
-};
-
-// Proses CSV: kumpulkan data per machineID, history, dan global stats
-const processCSVDataWithPredictions = async (csvData) => {
-  const lines = csvData.split("\n");
-  const machineDataMap = new Map();
-
-  // Kumpulkan semua data per machineID
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-
-    const parts = line.split(",");
-    // dataset.csv: datetime, machineID, volt, rotate, pressure, vibration, model, age, failure, errorID, comp
-    if (parts.length < 11) continue;
-
-    const datetime = parts[0];
-    const machineID = parts[1];
-    const volt = parseFloat(parts[2]);
-    const rotate = parseFloat(parts[3]);
-    const pressure = parseFloat(parts[4]);
-    const vibration = parseFloat(parts[5]);
-    const model = parts[6];
-
-    if (!machineDataMap.has(machineID)) {
-      machineDataMap.set(machineID, []);
-    }
-
-    machineDataMap.get(machineID).push({
-      datetime,
-      volt,
-      rotate,
-      pressure,
-      vibration,
-      model,
-    });
-  }
-
-  const machines = [];
-  const historyByMachine = {};
-
-  // Untuk global stats
-  let latestTempSum = 0;
-  let prevTempSum = 0;
-  let latestTempCount = 0;
-  let prevTempCount = 0;
-
-  let riskSum = 0;
-  let riskCount = 0;
-  let criticalCount = 0;
-
-  // Proses tiap mesin
-  for (const [machineID, machineData] of machineDataMap.entries()) {
-    if (machineData.length === 0) continue;
-
-    // Sort ascending by datetime
-    const sortedData = machineData.sort(
-      (a, b) => new Date(a.datetime) - new Date(b.datetime)
-    );
-
-    const latestRecord = sortedData[sortedData.length - 1];
-    const prevRecord =
-      sortedData.length > 1 ? sortedData[sortedData.length - 2] : null;
-
-    // Prediksi risk dengan LSTM (pakai seluruh history mesin)
-    const riskPercentage = await predictMachineRisk(sortedData);
-    riskSum += riskPercentage;
-    riskCount += 1;
-
-    // Tentukan status berdasarkan risk
-    let status = "Normal";
-    if (riskPercentage > RISK_CRITICAL) {
-      status = "Critical";
-    } else if (riskPercentage > RISK_WARNING) {
-      status = "Warning";
-    }
-    if (status === "Critical") criticalCount += 1;
-
-    // Global temperature stats (pakai pressure sebagai proxy temperature)
-    latestTempSum += latestRecord.pressure;
-    latestTempCount += 1;
-    if (prevRecord) {
-      prevTempSum += prevRecord.pressure;
-      prevTempCount += 1;
-    }
-
-    // Simpan history untuk chart (misal 50 titik terakhir)
-    const chartHistory = sortedData.slice(-50).map((record) => ({
-      time: new Date(record.datetime).toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-      temp: record.pressure,
-      rpm: record.rotate,
-    }));
-    historyByMachine[machineID] = chartHistory;
-
-    // Buat object mesin untuk Monitored Assets
-    machines.push({
-      id: machines.length + 1,
-      uid: machineID,
-      type: latestRecord.model,
-      processTemp: latestRecord.pressure, // treat as K
-      rpm: latestRecord.rotate,
-      wear: latestRecord.vibration, // treat as tool wear
-      torque: latestRecord.volt, // treat volt as torque load proxy
-      status,
-      risk: riskPercentage,
-      airTemp: 298 + Math.random() * 5, // just cosmetic
-    });
-  }
-
-  // Hitung global stats
-  const avgTempCurrent =
-    latestTempCount > 0 ? latestTempSum / latestTempCount : 0;
-  const avgTempPrev =
-    prevTempCount > 0 ? prevTempSum / prevTempCount : avgTempCurrent;
-  const tempTrendPct =
-    avgTempPrev !== 0
-      ? ((avgTempCurrent - avgTempPrev) / avgTempPrev) * 100
-      : 0;
-
-  const avgRisk = riskCount > 0 ? riskSum / riskCount : 0;
-  const healthyScore = Math.max(0, Math.min(100, 100 - avgRisk));
-
-  const stats = {
-    avgTempCurrent,
-    tempTrendPct,
-    criticalCount,
-    healthyScore,
-  };
-
-  return { machines, historyByMachine, stats };
-};
-
-// Load data from REST API + prediksi LSTM + stats
-const loadDatabaseDataWithPredictions = async () => {
-  try {
-    // Versi demo statis: data sampel (10.000 baris terbaru dari dataset)
-    // dibuat oleh scripts/build-demo-data.cjs, jadi tidak perlu PostgreSQL.
-    const response = await fetch("/data/machines.json");
-    
-    if (!response.ok) {
-      throw new Error(`API request failed with status ${response.status}`);
-    }
-    
-    const databaseData = await response.json();
-    
-    // Convert API data to CSV-like format for processing
-    const csvData = convertDatabaseDataToCSV(databaseData);
-    
-    return await processCSVDataWithPredictions(csvData);
-  } catch (error) {
-    console.error("Error loading data from API:", error);
-    // Fallback bila gagal load (dummy, tapi seharusnya tidak kepakai)
-    const mockMachines = [
-      {
-        id: 1,
-        uid: "1",
-        type: "model3",
-        airTemp: 298.1,
-        processTemp: 113.08,
-        rpm: 418.5,
-        torque: 42.8,
-        wear: 45.09,
-        status: "Normal",
-        risk: 15,
-      },
-    ];
-    return {
-      machines: mockMachines,
-      historyByMachine: {
-        "1": generateHistory(),
-      },
-      stats: {
-        avgTempCurrent: 302,
-        tempTrendPct: 1.2,
-        criticalCount: 1,
-        healthyScore: 90,
-      },
-    };
-  }
-};
-
-// Convert database JSON data to CSV format for compatibility with existing processing
-const convertDatabaseDataToCSV = (databaseData) => {
-  if (!databaseData || databaseData.length === 0) {
-    return "datetime,machineID,volt,rotate,pressure,vibration,model,age,failure,errorID,comp";
-  }
-  
-  // Create CSV header
-  let csv = "datetime,machineID,volt,rotate,pressure,vibration,model,age,failure,errorID,comp\n";
-  
-  // Add each record as CSV line
-  databaseData.forEach(record => {
-    csv += `${record.datetime},${record.machine_id},${record.volt},${record.rotate},${record.pressure},${record.vibration},${record.model},${record.age},${record.failure},${record.error_id},${record.component}\n`;
-  });
-  
-  return csv;
-};
 
 // ------------------------
 // UI COMPONENTS
@@ -329,7 +101,6 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
   );
 };
 
-// Stat Card
 const StatCard = ({ title, value, trend, icon: Icon, color, trendUp }) => (
   <div className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
     <div className="flex justify-between items-start">
@@ -423,6 +194,7 @@ const CopilotChat = ({
   dashboardStats,
   totalMachines,
   machines,
+  alerts,
 }) => {
   const [messages, setMessages] = useState([
     {
@@ -506,6 +278,8 @@ const CopilotChat = ({
   ${fleetContext}
 
   ${machinesListContext}
+
+  ${alertSummary(alerts ?? [])}
   `.trim();
 
     // Ubah riwayat chat menjadi format contents
@@ -649,78 +423,67 @@ const CopilotChat = ({
 export default function App() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [isChatOpen, setIsChatOpen] = useState(true);
-  const [machines, setMachines] = useState([]);
-  const [selectedMachine, setSelectedMachine] = useState(null);
-  const [chartData, setChartData] = useState(generateHistory());
-  const [loading, setLoading] = useState(true);
-  const [dashboardStats, setDashboardStats] = useState(null);
-  const [machineHistory, setMachineHistory] = useState({});
+  const [selectedUid, setSelectedUid] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const live = useLiveFleet();
+  const { machines, stats: dashboardStats, chartFor } = live;
 
-  // Load database data + prediksi LSTM saat mount
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const {
-          machines: machinesFromDb,
-          historyByMachine,
-          stats,
-        } = await loadDatabaseDataWithPredictions();
+  // Mesin terpilih diturunkan dari daftar mesin terbaru; default mesin pertama.
+  const selectedMachine =
+    machines.find((m) => m.uid === selectedUid) ?? machines[0] ?? null;
+  const chartData = chartFor(selectedMachine?.uid);
+  const selectMachine = (machine) => setSelectedUid(machine.uid);
 
-        setMachines(machinesFromDb);
-        setMachineHistory(historyByMachine);
-        setDashboardStats(stats);
+  // Data mock Maintenance Logs (sementara) jangan dibuat ulang tiap tick:
+  // cukup saat daftar mesin berganti.
+  const uidKey = machines.map((m) => m.uid).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const logMachines = useMemo(() => machines, [uidKey]);
 
-        if (machinesFromDb.length > 0) {
-          const first = machinesFromDb[0];
-          setSelectedMachine(first);
-          const history = historyByMachine[first.uid];
-          setChartData(history && history.length ? history : generateHistory());
-        }
-      } catch (error) {
-        console.error("Error initializing machines:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, []);
-
-  // Update chart saat selectedMachine berubah
-  useEffect(() => {
-    if (!selectedMachine) return;
-    const history = machineHistory[selectedMachine.uid];
-    if (history && history.length) {
-      setChartData(history);
-    }
-  }, [selectedMachine, machineHistory]);
+  const pageTitle =
+    activeTab === "dashboard"
+      ? "Overview Dashboard"
+      : activeTab === "machines"
+      ? "Machine Assets"
+      : activeTab === "logs"
+      ? "Maintenance Logs"
+      : "Settings";
 
   // Settings page doesn't require machine data, so allow it to render even during loading
-  if (activeTab !== "settings" && (loading || !selectedMachine || !dashboardStats)) {
+  if (activeTab !== "settings" && (live.loading || live.error || !selectedMachine || !dashboardStats)) {
     return (
       <div className="flex h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="flex-1 flex flex-col h-screen">
           <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
             <div className="flex items-center gap-4">
-              <h1 className="text-xl font-bold text-slate-800">
-                {activeTab === "dashboard"
-                  ? "Overview Dashboard"
-                  : activeTab === "machines"
-                  ? "Machine Assets"
-                  : activeTab === "logs"
-                  ? "Maintenance Logs"
-                  : "Settings"}
-              </h1>
+              <h1 className="text-xl font-bold text-slate-800">{pageTitle}</h1>
             </div>
           </header>
           <main className="flex-1 overflow-y-auto p-8">
             <div className="flex justify-center items-center h-full">
-              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-              <span className="ml-4 text-slate-600">
-                Loading machine data & predictions...
-              </span>
+              {live.error ? (
+                <div className="text-center" role="alert">
+                  <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
+                  <p className="font-semibold text-slate-800">
+                    Failed to load machine data
+                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{live.error}</p>
+                  <button
+                    onClick={live.retry}
+                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+                  <span className="ml-4 text-slate-600">
+                    Loading machine data & predictions...
+                  </span>
+                </>
+              )}
             </div>
           </main>
         </div>
@@ -728,42 +491,52 @@ export default function App() {
     );
   }
 
-
   return (
     <div className="flex h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       <div
-        className={`flex-1 flex flex-col h-screen transition-all duration-300 ${
+        className={`flex-1 min-w-0 flex flex-col h-screen transition-all duration-300 ${
           isChatOpen && "mr-0 md:mr-96"
         }`}
       >
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold text-slate-800">
-              {activeTab === "dashboard"
-                ? "Overview Dashboard"
-                : activeTab === "machines"
-                ? "Machine Assets"
-                : activeTab === "logs"
-                ? "Maintenance Logs"
-                : "Settings"}
+        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-8 sticky top-0 z-10">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <h1 className="text-xl font-bold text-slate-800 truncate">
+              {pageTitle}
             </h1>
-            <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-              System Live
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                live.paused
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-green-100 text-green-700 animate-pulse"
+              }`}
+            >
+              {live.paused ? "❚❚ PAUSED" : "● LIVE"}
             </span>
+            <span
+              className="hidden sm:inline text-xs font-mono text-slate-500 whitespace-nowrap"
+              title="Simulated time (1 tick = 1 hour)"
+            >
+              {formatSimClock(live.simTime)}
+            </span>
+            <button
+              onClick={() => live.setPaused((p) => !p)}
+              className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+            >
+              {live.paused ? "Resume" : "Pause"}
+            </button>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="relative">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div className="relative hidden sm:block">
               <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder="Search asset ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-4 py-2 bg-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-64"
+                className="pl-9 pr-4 py-2 bg-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-32 2xl:w-64"
               />
             </div>
             <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-lg">
@@ -786,13 +559,13 @@ export default function App() {
           {activeTab === "machines" ? (
             <MachinesAssets
               machines={machines}
-              onSelectMachine={setSelectedMachine}
+              onSelectMachine={selectMachine}
               onSearch={setSearchQuery}
               searchQuery={searchQuery}
             />
           ) : activeTab === "logs" ? (
             <MaintenanceLogs
-              machines={machines}
+              machines={logMachines}
               searchQuery={searchQuery}
             />
           ) : activeTab === "settings" ? (
@@ -803,7 +576,7 @@ export default function App() {
               selectedMachine={selectedMachine}
               chartData={chartData}
               dashboardStats={dashboardStats}
-              onSelectMachine={setSelectedMachine}
+              onSelectMachine={selectMachine}
             />
           )}
         </main>
@@ -816,6 +589,7 @@ export default function App() {
         dashboardStats={dashboardStats}
         totalMachines={machines.length}
         machines={machines}
+        alerts={live.alerts}
       />
     </div>
   );
