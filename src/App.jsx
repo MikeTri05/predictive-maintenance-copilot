@@ -212,7 +212,6 @@ const CopilotChat = ({
   useEffect(scrollToBottom, [messages]);
 
   const askGemini = async (conversationMessages) => {
-    // Build konteks mesin terpilih
     const machineContext = selectedMachine
       ? `Mesin terpilih:
   - ID: ${selectedMachine.uid}
