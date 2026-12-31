@@ -410,9 +410,6 @@ const CopilotChat = ({
   );
 };
 
-// ------------------------
-// MAIN APP
-// ------------------------
 export default function App() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [isChatOpen, setIsChatOpen] = useState(true);
