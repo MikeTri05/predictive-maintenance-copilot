@@ -424,7 +424,6 @@ export default function App() {
   const selectMachine = (machine) => setSelectedUid(machine.uid);
 
   const uidKey = machines.map((m) => m.uid).join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const logMachines = useMemo(() => machines, [uidKey]);
 
   const pageTitle =
