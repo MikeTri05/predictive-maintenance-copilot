@@ -423,7 +423,6 @@ export default function App() {
   const chartData = chartFor(selectedMachine?.uid);
   const selectMachine = (machine) => setSelectedUid(machine.uid);
 
-  // cukup saat daftar mesin berganti.
   const uidKey = machines.map((m) => m.uid).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const logMachines = useMemo(() => machines, [uidKey]);
