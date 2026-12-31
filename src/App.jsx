@@ -125,7 +125,6 @@ const StatCard = ({ title, value, trend, icon: Icon, color, trendUp }) => (
   </div>
 );
 
-// Machine Row
 const MachineRow = ({ machine, onSelect }) => {
   const statusColor =
     machine.status === "Normal"
