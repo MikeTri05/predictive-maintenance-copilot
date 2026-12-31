@@ -211,7 +211,6 @@ const CopilotChat = ({
 
   useEffect(scrollToBottom, [messages]);
 
-  // Panggil Gemini API dengan konteks dashboard + SEMUA MESIN
   const askGemini = async (conversationMessages) => {
     // Build konteks mesin terpilih
     const machineContext = selectedMachine
