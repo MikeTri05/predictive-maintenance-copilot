@@ -24,7 +24,6 @@ export const toWindow = (rows) => {
   return features;
 };
 
-// Z-score satu baris terhadap rata-rata dan simpangan baku dataset.
 export const zScores = (row) => {
   const [pressure, rotate, vibration, volt] = scaleFeatures(toVector(row));
   return { pressure, rotate, vibration, volt };
