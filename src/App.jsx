@@ -423,7 +423,6 @@ export default function App() {
   const chartData = chartFor(selectedMachine?.uid);
   const selectMachine = (machine) => setSelectedUid(machine.uid);
 
-  // Data mock Maintenance Logs (sementara) jangan dibuat ulang tiap tick:
   // cukup saat daftar mesin berganti.
   const uidKey = machines.map((m) => m.uid).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
