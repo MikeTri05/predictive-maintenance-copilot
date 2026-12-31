@@ -304,7 +304,7 @@ const CopilotChat = ({
 
       const cleanText = (rawText || "")
         .replace(/\*\*/g, "")
-        .replace(/^\s*[-*]\s+/gm, "• ") // bullet rapi
+        .replace(/^\s*[-*]\s+/gm, "• ")
         .replace(/\n{3,}/g, "\n\n") // rapikan newline
         .trim();
 
