@@ -13,7 +13,6 @@ const toVector = (r) => [
   parseFloat(r.volt),
 ];
 
-// Jendela 30 x 4 dari baris yang sudah berurutan waktu: ambil 30 terakhir,
 // pad di depan dengan baris pertama bila kurang, nol semua bila kosong.
 export const toWindow = (rows) => {
   const features = rows.slice(-WINDOW_SIZE).map((r) => scaleFeatures(toVector(r)));
