@@ -185,7 +185,6 @@ const MachineRow = ({ machine, onSelect }) => {
   );
 };
 
-// Copilot Chat (terhubung ke Gemini) – sekarang dapat semua mesin
 const CopilotChat = ({
   isOpen,
   toggleChat,
