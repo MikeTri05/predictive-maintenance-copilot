@@ -418,7 +418,6 @@ export default function App() {
   const live = useLiveFleet();
   const { machines, stats: dashboardStats, chartFor } = live;
 
-  // Mesin terpilih diturunkan dari daftar mesin terbaru; default mesin pertama.
   const selectedMachine =
     machines.find((m) => m.uid === selectedUid) ?? machines[0] ?? null;
   const chartData = chartFor(selectedMachine?.uid);
