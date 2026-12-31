@@ -1,4 +1,3 @@
-// Normalisasi StandardScaler: (x - mean) / std per fitur, dihitung dari seluruh
 // dataset (877.209 baris). Urutan: pressure, rotate, vibration, volt.
 // Model dilatih dengan input yang sudah diskalakan: tanpa ini semua risiko ~1%.
 export const FEATURE_MEAN = [100.8614, 446.5707, 40.3865, 170.7809];
