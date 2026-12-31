@@ -302,7 +302,6 @@ const CopilotChat = ({
       }
       const rawText = data.text || "";
 
-      // CLEANUP: buang markdown & rapikan bullet
       const cleanText = (rawText || "")
         .replace(/\*\*/g, "") // hapus **
         .replace(/^\s*[-*]\s+/gm, "• ") // bullet rapi
