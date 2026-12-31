@@ -277,7 +277,6 @@ const CopilotChat = ({
   ${alertSummary(alerts ?? [])}
   `.trim();
 
-    // Ubah riwayat chat menjadi format contents
     const historyContents = conversationMessages.map((m) => ({
       role: m.type === "user" ? "user" : "model",
       parts: [{ text: m.text }],
