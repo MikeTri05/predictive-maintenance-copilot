@@ -85,7 +85,6 @@ const nextLstm = (m, risk) => {
   return { lstmLevel: level, lstmHigh: high, lstmLow: low };
 };
 
-// Aturan sensor: Warning setelah 3 tick di luar ambang, Normal setelah 3 tick di dalam.
 const nextSensor = (m, breach) => {
   const out = breach ? m.sensorOut + 1 : 0;
   const inside = breach ? 0 : m.sensorIn + 1;
