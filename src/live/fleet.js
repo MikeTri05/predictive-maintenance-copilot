@@ -43,7 +43,6 @@ const airTempFor = (uid) => {
   return 298 + (h % 50) / 10;
 };
 
-// Fitur dengan |z| terbesar pada baris; null bila semua di dalam ambang.
 const sensorBreach = (row) => {
   let worst = null;
   for (const [feature, z] of Object.entries(zScores(row))) {
@@ -61,7 +60,6 @@ const scenarioOffset = (step) => ({
   rotate: Math.min(step * ROTATE_SD_PER_STEP, ROTATE_SD_MAX) * FEATURE_STD[1],
 });
 
-// Tingkat LSTM awal langsung dari risiko (tanpa menunggu 3 tick).
 const levelFromRisk = (risk) =>
   risk > RISK_CRITICAL ? "Critical" : risk > RISK_WARNING ? "Warning" : "Normal";
 
