@@ -30,9 +30,7 @@ const SOURCE_SENSOR = "Sensor threshold";
 const byNumericUid = (a, b) => {
   const na = Number(a);
   const nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
-  return String(a).localeCompare(String(b));
-};
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return n
 
 const addHour = (simTime) =>
   new Date(Date.parse(`${simTime}Z`) + HOUR_MS).toISOString().slice(0, 19);
