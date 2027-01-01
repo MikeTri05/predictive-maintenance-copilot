@@ -138,7 +138,6 @@ export const createFleet = (rows, initialRisks, nowMs = Date.now()) => {
     const last = original.at(-1);
     if (last.datetime > simTime) simTime = last.datetime;
 
-    // Streak sensor awal dihitung dari baris-baris terakhir riwayat asli.
     let sensorOut = 0;
     for (let i = original.length - 1; i >= 0 && sensorBreach(original[i]); i--) {
       sensorOut += 1;
