@@ -111,8 +111,6 @@ const makeAlert = (fleet, m, level, nowMs) => {
   };
 };
 
-// naik -> alert baru menggantikan yang lama; Normal -> alert dihapus;
-// turun tapi belum Normal -> alert tetap.
 const updateAlerts = (fleet, alerts, m, prevStatus, nowMs) => {
   if (rank(m.status) > rank(prevStatus)) {
     const alert = makeAlert(fleet, m, m.status, nowMs);
