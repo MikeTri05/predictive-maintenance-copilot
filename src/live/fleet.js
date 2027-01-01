@@ -9,7 +9,6 @@ const SENSOR_Z = 2.5;
 const SENSOR_TICKS = 3;
 const LSTM_TICKS = 3;
 
-// Dipilih dengan model asli: replay biasa (tanpa rekayasa) menjaga risiko
 // LSTM < 30% dan sensor tetap Normal selama 60 tick (risiko maks 0%, 1%, 0%),
 // sehingga alert pertamanya pasti dari ambang sensor, lalu Critical dari LSTM.
 export const SCENARIO_UIDS = ["56", "43", "50"];
