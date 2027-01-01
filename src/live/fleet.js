@@ -221,7 +221,6 @@ export const applyRisks = (fleet, risks, nowMs) => {
   return next;
 };
 
-// berjalan) diambil ulang dari baris aslinya, timestamp tetap.
 const plainRows = (m, tick) => {
   const n = m.original.length;
   return m.rows.map((row, i) => {
