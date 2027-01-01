@@ -221,7 +221,6 @@ export const applyRisks = (fleet, risks, nowMs) => {
   return next;
 };
 
-// Buffer mesin tanpa rekayasa: baris hasil replay (sebanyak tick yang sudah
 // berjalan) diambil ulang dari baris aslinya, timestamp tetap.
 const plainRows = (m, tick) => {
   const n = m.original.length;
