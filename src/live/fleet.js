@@ -224,7 +224,7 @@ export const applyRisks = (fleet, risks, nowMs) => {
 const plainRows = (m, tick) => {
   const n = m.original.length;
   return m.rows.map((row, i) => {
-    const back = m.rows.length - i; // 1 = baris terakhir
+    const back = m.rows.length - i; 
     if (back > tick) return row; // riwayat awal, tidak pernah direkayasa
     const idx = (((m.replayIdx - back) % n) + n) % n;
     return { ...m.original[idx], datetime: row.datetime };
