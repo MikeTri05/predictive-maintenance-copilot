@@ -12,7 +12,7 @@ const LSTM_TICKS = 3;
 export const SCENARIO_UIDS = ["56", "43", "50"];
 const SCENARIO_FIRST_TICK = 1;
 const SCENARIO_GAP = 10;
-]const SCENARIO_RESTART_TICKS = 30;
+const SCENARIO_RESTART_TICKS = 30;
 
 const PRESSURE_SD_START = 2;
 const PRESSURE_SD_PER_STEP = 1;
@@ -30,12 +30,13 @@ const SOURCE_SENSOR = "Sensor threshold";
 const byNumericUid = (a, b) => {
   const na = Number(a);
   const nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return n
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+  return String(a).localeCompare(String(b));
+};
 
 const addHour = (simTime) =>
   new Date(Date.parse(`${simTime}Z`) + HOUR_MS).toISOString().slice(0, 19);
 
-// Suhu udara kosmetik, deterministik per UID (298,0 - 302,9).
 const airTempFor = (uid) => {
   let h = 0;
   for (const ch of String(uid)) h = (h * 31 + ch.charCodeAt(0)) % 9973;
