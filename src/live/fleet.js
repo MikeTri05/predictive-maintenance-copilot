@@ -2,7 +2,6 @@ import { FEATURE_STD, toWindow, zScores } from "./features.js";
 import { RISK_CRITICAL, RISK_WARNING } from "../risk.js";
 
 const HOUR_MS = 3600 * 1000;
-// Buffer baris per mesin: cukup untuk jendela LSTM (30) dan grafik (50).
 const MAX_ROWS = 200;
 const CHART_POINTS = 50;
 
