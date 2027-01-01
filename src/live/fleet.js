@@ -14,7 +14,6 @@ const SCENARIO_FIRST_TICK = 1;
 const SCENARIO_GAP = 10;
 ]const SCENARIO_RESTART_TICKS = 30;
 
-// jendela LSTM terisi baris rendah dan risiko naik > 50.
 // Getaran tidak disentuh (menaikkan getaran justru menurunkan risiko model).
 const PRESSURE_SD_START = 2;
 const PRESSURE_SD_PER_STEP = 1;
