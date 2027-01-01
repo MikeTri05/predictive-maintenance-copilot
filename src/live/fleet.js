@@ -111,7 +111,6 @@ const makeAlert = (fleet, m, level, nowMs) => {
   };
 };
 
-// Perbarui daftar alert untuk satu mesin setelah statusnya berubah:
 // naik -> alert baru menggantikan yang lama; Normal -> alert dihapus;
 // turun tapi belum Normal -> alert tetap.
 const updateAlerts = (fleet, alerts, m, prevStatus, nowMs) => {
