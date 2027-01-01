@@ -12,8 +12,7 @@ const LSTM_TICKS = 3;
 export const SCENARIO_UIDS = ["56", "43", "50"];
 const SCENARIO_FIRST_TICK = 1;
 const SCENARIO_GAP = 10;
-// Jeda sebelum skenario mulai lagi setelah work order selesai.
-const SCENARIO_RESTART_TICKS = 30;
+]const SCENARIO_RESTART_TICKS = 30;
 
 // Kurva skenario (dalam satuan simpangan baku, langkah 1 = tick mulai):
 // tekanan langsung turun 3 SD lalu +1 SD per langkah (melewati -2,5 SD sejak
