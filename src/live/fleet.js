@@ -1,4 +1,3 @@
-// dan aturan alert/status. Modul murni: tanpa React, tanpa tfjs, tanpa window.
 // Semua fungsi mengembalikan objek baru (fleet lama tidak diubah).
 import { FEATURE_STD, toWindow, zScores } from "./features.js";
 import { RISK_CRITICAL, RISK_WARNING } from "../risk.js";
