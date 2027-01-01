@@ -63,8 +63,6 @@ const scenarioOffset = (step) => ({
 const levelFromRisk = (risk) =>
   risk > RISK_CRITICAL ? "Critical" : risk > RISK_WARNING ? "Warning" : "Normal";
 
-// Aturan LSTM: Warning langsung saat > 30; Critical setelah 3 tick > 50;
-// turun satu tingkat setelah 3 tick di bawah ambang tingkat saat ini.
 const nextLstm = (m, risk) => {
   let { lstmLevel: level, lstmHigh: high, lstmLow: low } = m;
   high = risk > RISK_CRITICAL ? high + 1 : 0;
