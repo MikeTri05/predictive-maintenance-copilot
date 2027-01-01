@@ -5,7 +5,6 @@ const HOUR_MS = 3600 * 1000;
 const MAX_ROWS = 200;
 const CHART_POINTS = 50;
 
-// Ambang sensor: |z| > 2,5 selama 3 tick berturut-turut (masuk dan keluar).
 const SENSOR_Z = 2.5;
 const SENSOR_TICKS = 3;
 // LSTM: naik ke Critical / turun satu tingkat setelah 3 tick berturut-turut.
