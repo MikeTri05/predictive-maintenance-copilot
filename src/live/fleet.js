@@ -7,7 +7,6 @@ const CHART_POINTS = 50;
 
 const SENSOR_Z = 2.5;
 const SENSOR_TICKS = 3;
-// LSTM: naik ke Critical / turun satu tingkat setelah 3 tick berturut-turut.
 const LSTM_TICKS = 3;
 
 // Skenario demo: 3 mesin tetap, mulai di tick 1, 11, 21 (urut seperti di sini).
