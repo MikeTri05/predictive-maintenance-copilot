@@ -34,7 +34,6 @@ const byNumericUid = (a, b) => {
   return String(a).localeCompare(String(b));
 };
 
-// Jam simulasi disimpan dalam format dataset ("2016-01-01T06:00:00", tanpa zona).
 const addHour = (simTime) =>
   new Date(Date.parse(`${simTime}Z`) + HOUR_MS).toISOString().slice(0, 19);
 
