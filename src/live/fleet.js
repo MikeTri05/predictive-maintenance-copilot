@@ -1,4 +1,3 @@
-// Simulasi armada live: replay baris asli tiap mesin, skenario demo 3 mesin,
 // dan aturan alert/status. Modul murni: tanpa React, tanpa tfjs, tanpa window.
 // Semua fungsi mengembalikan objek baru (fleet lama tidak diubah).
 import { FEATURE_STD, toWindow, zScores } from "./features.js";
