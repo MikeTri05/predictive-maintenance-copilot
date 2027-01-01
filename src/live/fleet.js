@@ -14,8 +14,6 @@ const SCENARIO_FIRST_TICK = 1;
 const SCENARIO_GAP = 10;
 ]const SCENARIO_RESTART_TICKS = 30;
 
-// tekanan langsung turun 3 SD lalu +1 SD per langkah (melewati -2,5 SD sejak
-// langkah 1 -> Warning sensor di langkah 3), RPM turun 0,5 SD per langkah;
 // keduanya ditahan di batas maksimum sampai skenario dipulihkan, supaya
 // jendela LSTM terisi baris rendah dan risiko naik > 50.
 // Getaran tidak disentuh (menaikkan getaran justru menurunkan risiko model).
